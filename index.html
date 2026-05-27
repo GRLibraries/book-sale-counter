@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Library Book Sale Counter</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --text-color: #333;
+            --primary-color: #3498db;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            margin-bottom: 20px;
+            font-size: 24px;
+            text-align: center;
+        }
+
+        /* 3-column Grid for iPad orientation */
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 25px;
+            max-width: 900px;
+            width: 100%;
+            margin-bottom: 40px;
+        }
+
+        /* Round Button Styling */
+        .counter-card {
+            background: var(--card-bg);
+            border-radius: 15px;
+            padding: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .round-btn {
+            width: 110px;
+            height: 110px;
+            border-radius: 50%;
+            border: none;
+            background-color: var(--primary-color);
+            color: white;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(52, 152, 219, 0.3);
+            transition: transform 0.1s ease, background-color 0.2s;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .round-btn:active {
+            transform: scale(0.92);
+            background-color: #2980b9;
+        }
+
+        .genre-label {
+            margin-top: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            text-align: center;
+            min-height: 40px;
+            display: flex;
+            align-items: center;
+        }
+
+        /* Utility Buttons Section */
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 40px;
+            width: 100%;
+            max-width: 900px;
+            justify-content: center;
+        }
+
+        .control-btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .download-btn { background-color: #2ecc71; color: white; }
+        .reset-btn { background-color: #e74c3c; color: white; }
+
+        /* Chart Container */
+        .chart-container {
+            width: 100%;
+            max-width: 900px;
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            box-sizing: border-box;
+        }
+
+        /* Responsive tweaks for smaller screens/portrait mode */
+        @media (max-width: 768px) {
+            .grid-container {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 15px;
+            }
+            .round-btn {
+                width: 90px;
+                height: 90px;
+                font-size: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>📚 Book Sale Box Counter</h1>
+
+    <div class="grid-container" id="grid"></div>
+
+    <div class="controls">
+        <button class="control-btn download-btn" onclick="exportCSV()">📥 Export Data (CSV)</button>
+        <button class="control-btn reset-btn" onclick="resetCounts()">🔄 Reset All</button>
+    </div>
+
+    <div class="chart-container">
+        <canvas id="salesChart"></canvas>
+    </div>
+
+    <script>
+        // Your specific list of genres
+        const genres = [
+            "Adult Fiction", "Adult Non-Fiction", 
+            "Junior Fiction", "Junior Non-Fiction", 
+            "Chinese Fiction", "Chinese Non-Fiction", 
+            "Youth Graphic Novels", "Youth Fiction", 
+            "Youth Non-Fiction", "Graphic Novels", 
+            "Adult DVDs", "Childrens DVDs"
+        ];
+
+        // Initialize counts from LocalStorage, or set to 0 if new
+        let counts = JSON.parse(localStorage.getItem('bookSaleCounts')) || {};
+        genres.forEach(genre => {
+            if (counts[genre] === undefined) counts[genre] = 0;
+        });
+
+        const grid = document.getElementById('grid');
+        let chart;
+
+        // Build the Interface
+        function buildGrid() {
+            grid.innerHTML = '';
+            genres.forEach(genre => {
+                const card = document.createElement('div');
+                card.className = 'counter-card';
+
+                const button = document.createElement('button');
+                button.className = 'round-btn';
+                button.innerText = counts[genre];
+                // Use touchend for snappier iPad response, fallback to onclick
+                button.addEventListener('pointerdown', (e) => {
+                    e.preventDefault();
+                    increment(genre);
+                });
+
+                const label = document.createElement('div');
+                label.className = 'genre-label';
+                label.innerText = genre;
+
+                card.appendChild(button);
+                card.appendChild(label);
+                grid.appendChild(card);
+            });
+        }
+
+        // Increment the count
+        function increment(genre) {
+            counts[genre]++;
+            localStorage.setItem('bookSaleCounts', JSON.stringify(counts));
+            buildGrid();
+            updateChart();
+        }
+
+        // Initialize the Graph
+        function initChart() {
+            const ctx = document.getElementById('salesChart').getContext('2d');
+            chart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: genres,
+                    datasets: [{
+                        label: 'Boxes Sold',
+                        data: genres.map(g => counts[g]),
+                        backgroundColor: '#3498db',
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { stepSize: 1 }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Update the Graph dynamically
+        function updateChart() {
+            chart.data.datasets[0].data = genres.map(g => counts[g]);
+            chart.update();
+        }
+
+        // Export Data to Excel/CSV
+        function exportCSV() {
+            let csvContent = "data:text/csv;charset=utf-8,Genre,Boxes Counted\n";
+            genres.forEach(g => {
+                csvContent += `"${g}",${counts[g]}\n`;
+            });
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `book_sale_data_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // Reset all tallies
+        function resetCounts() {
+            if (confirm("Are you absolutely sure you want to reset all counts to zero?")) {
+                genres.forEach(g => counts[g] = 0);
+                localStorage.setItem('bookSaleCounts', JSON.stringify(counts));
+                buildGrid();
+                updateChart();
+            }
+        }
+
+        // Fire everything up on load
+        buildGrid();
+        initChart();
+    </script>
+</body>
+</html>
