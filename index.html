@@ -30,14 +30,22 @@
             text-align: center;
         }
 
-        /* 2-column Grid optimized for portrait/vertical orientation */
+        /* Default Grid (optimized for landscape/wider screens) */
         .grid-container {
             display: grid;
-            grid-template-columns: repeat(2, 1fr);
+            grid-template-columns: repeat(3, 1fr);
             gap: 20px;
-            max-width: 600px;
+            max-width: 900px;
             width: 100%;
             margin-bottom: 40px;
+        }
+
+        /* 2-column Grid for Portrait orientation (especially iPad) */
+        @media (orientation: portrait) {
+            .grid-container {
+                grid-template-columns: repeat(2, 1fr);
+                max-width: 600px;
+            }
         }
 
         /* Round Button Styling */
@@ -124,13 +132,6 @@
         }
 
         /* Responsive tweaks */
-        @media (min-width: 900px) {
-            .grid-container {
-                grid-template-columns: repeat(3, 1fr);
-                max-width: 900px;
-            }
-        }
-
         @media (max-width: 480px) {
             .grid-container {
                 grid-template-columns: repeat(2, 1fr);
@@ -165,11 +166,14 @@
         const genres = [
             "Adult Fiction", "Adult Non-Fiction", 
             "Junior Fiction", "Junior Non-Fiction", 
+            "Picture Books",
             "Chinese Fiction", "Chinese Non-Fiction", 
-            "Youth Graphic Novels", "Youth Fiction", 
+            "Youth Graphic Novels",
             "Biographies",
+            "Youth Fiction",
             "Youth Non-Fiction", "Graphic Novels", 
-            "Adult DVDs", "Childrens DVDs"
+            "Adult DVDs", "Childrens DVDs",
+            "Misc"
         ];
 
         // Initialize counts from LocalStorage, or set to 0 if new
