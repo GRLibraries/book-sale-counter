@@ -30,12 +30,12 @@
             text-align: center;
         }
 
-        /* 3-column Grid for iPad orientation */
+        /* 2-column Grid optimized for portrait/vertical orientation */
         .grid-container {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 25px;
-            max-width: 900px;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            max-width: 600px;
             width: 100%;
             margin-bottom: 40px;
         }
@@ -115,16 +115,31 @@
             box-sizing: border-box;
         }
 
-        /* Responsive tweaks for smaller screens/portrait mode */
-        @media (max-width: 768px) {
+        .total-display {
+            text-align: center;
+            font-size: 22px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: var(--primary-color);
+        }
+
+        /* Responsive tweaks */
+        @media (min-width: 900px) {
+            .grid-container {
+                grid-template-columns: repeat(3, 1fr);
+                max-width: 900px;
+            }
+        }
+
+        @media (max-width: 480px) {
             .grid-container {
                 grid-template-columns: repeat(2, 1fr);
-                gap: 15px;
+                gap: 10px;
             }
             .round-btn {
-                width: 90px;
-                height: 90px;
-                font-size: 24px;
+                width: 85px;
+                height: 85px;
+                font-size: 22px;
             }
         }
     </style>
@@ -141,6 +156,7 @@
     </div>
 
     <div class="chart-container">
+        <div id="totalCount" class="total-display">Total Box Count: 0</div>
         <canvas id="salesChart"></canvas>
     </div>
 
@@ -151,6 +167,7 @@
             "Junior Fiction", "Junior Non-Fiction", 
             "Chinese Fiction", "Chinese Non-Fiction", 
             "Youth Graphic Novels", "Youth Fiction", 
+            "Biographies",
             "Youth Non-Fiction", "Graphic Novels", 
             "Adult DVDs", "Childrens DVDs"
         ];
@@ -163,6 +180,7 @@
 
         const grid = document.getElementById('grid');
         let chart;
+        const buttonElements = {};
 
         // Build the Interface
         function buildGrid() {
@@ -174,10 +192,46 @@
                 const button = document.createElement('button');
                 button.className = 'round-btn';
                 button.innerText = counts[genre];
-                // Use touchend for snappier iPad response, fallback to onclick
+                buttonElements[genre] = button;
+
+                // Long press logic for decrementing ("winding back")
+                let pressTimer;
+                let repeatInterval;
+                let isLongPress = false;
+
                 button.addEventListener('pointerdown', (e) => {
+                    if (e.button !== 0) return; // Only respond to left/main button
                     e.preventDefault();
-                    increment(genre);
+                    isLongPress = false;
+
+                    pressTimer = setTimeout(() => {
+                        isLongPress = true;
+                        decrement(genre);
+                        // Continue decrementing if held
+                        repeatInterval = setInterval(() => {
+                            decrement(genre);
+                        }, 200);
+                    }, 600);
+
+                    const onPointerUp = (e) => {
+                        if (e.button !== 0) return;
+                        if (!isLongPress) {
+                            increment(genre);
+                        }
+                        endPress();
+                    };
+
+                    const endPress = () => {
+                        clearTimeout(pressTimer);
+                        clearInterval(repeatInterval);
+                        button.removeEventListener('pointerup', onPointerUp);
+                        button.removeEventListener('pointerleave', endPress);
+                        button.removeEventListener('pointercancel', endPress);
+                    };
+
+                    button.addEventListener('pointerup', onPointerUp);
+                    button.addEventListener('pointerleave', endPress);
+                    button.addEventListener('pointercancel', endPress);
                 });
 
                 const label = document.createElement('div');
@@ -190,12 +244,32 @@
             });
         }
 
+        function updateUI() {
+            genres.forEach(genre => {
+                if (buttonElements[genre]) {
+                    buttonElements[genre].innerText = counts[genre];
+                }
+            });
+            updateChart();
+        }
+
         // Increment the count
         function increment(genre) {
             counts[genre]++;
+            saveAndRefresh();
+        }
+
+        // Decrement the count
+        function decrement(genre) {
+            if (counts[genre] > 0) {
+                counts[genre]--;
+                saveAndRefresh();
+            }
+        }
+
+        function saveAndRefresh() {
             localStorage.setItem('bookSaleCounts', JSON.stringify(counts));
-            buildGrid();
-            updateChart();
+            updateUI();
         }
 
         // Initialize the Graph
@@ -228,6 +302,12 @@
         function updateChart() {
             chart.data.datasets[0].data = genres.map(g => counts[g]);
             chart.update();
+            updateTotalCount();
+        }
+
+        function updateTotalCount() {
+            const total = genres.reduce((sum, genre) => sum + counts[genre], 0);
+            document.getElementById('totalCount').innerText = `Total Box Count: ${total}`;
         }
 
         // Export Data to Excel/CSV
@@ -249,15 +329,14 @@
         function resetCounts() {
             if (confirm("Are you absolutely sure you want to reset all counts to zero?")) {
                 genres.forEach(g => counts[g] = 0);
-                localStorage.setItem('bookSaleCounts', JSON.stringify(counts));
-                buildGrid();
-                updateChart();
+                saveAndRefresh();
             }
         }
 
         // Fire everything up on load
         buildGrid();
         initChart();
+        updateTotalCount();
     </script>
 </body>
 </html>
